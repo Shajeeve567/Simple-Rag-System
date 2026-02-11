@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+langchain
+langchain-community
+faiss-cpu
+chromadb
+google-generativeai
+langchain-google-genai
+python-dotenv
