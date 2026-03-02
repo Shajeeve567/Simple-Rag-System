@@ -13,7 +13,7 @@ import os
 import numpy as np
 from typing import List, Optional
 from langchain_community.embeddings import HuggingFaceEmbeddings
-from llms import LLM
+from llm import LLM
 """
 Rag Concept:
 
