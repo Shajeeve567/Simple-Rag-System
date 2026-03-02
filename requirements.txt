@@ -10,3 +10,4 @@ python-dotenv
 sentence_transformers
 numpy
 sentence-transformers
+langchain-openai

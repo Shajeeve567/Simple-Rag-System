@@ -5,11 +5,15 @@ from langchain_core.embeddings import Embeddings
 from sentence_transformers import SentenceTransformer
 from langchain_community.vectorstores import FAISS
 from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.embeddings import Embeddings
+from sentence_transformers import SentenceTransformer
+from langchain_community.vectorstores import FAISS
+from langchain_google_genai import ChatGoogleGenerativeAI
 import os
 import numpy as np
 from typing import List, Optional
 from langchain_community.embeddings import HuggingFaceEmbeddings
-
+from llms import LLM
 """
 Rag Concept:
 
@@ -26,6 +30,40 @@ Rag Concept:
 
 """
 
+VECTOR_DIR = "data/faiss_index"
+TEXT_PATH = "data/text/aboutPolarBears.txt"
+
+
+
+class STEmbeddings(Embeddings):
+    def __init__(
+        self,
+        model_name: str = "sentence-transformers/all-MiniLM-L6-v2",
+        device: Optional[str] = None,
+        normalize: bool = True,
+        batch_size: int = 32,
+    ):
+        self.model = SentenceTransformer(model_name, device=device)
+        self.normalize = normalize
+        self.batch_size = batch_size
+
+    def embed_documents(self, texts: List[str]) -> List[List[float]]:
+        vectors = self.model.encode(
+            texts,
+            batch_size=self.batch_size,
+            convert_to_numpy=True,
+            show_progress_bar=False,
+            normalize_embeddings=self.normalize,
+        )
+        return vectors.astype(np.float32).tolist()
+
+    def embed_query(self, text: str) -> List[float]:
+        vector = self.model.encode(
+            text,
+            convert_to_numpy=True,
+            normalize_embeddings=self.normalize,
+        )
+        return vector.astype(np.float32).tolist()
 VECTOR_DIR = "data/faiss_index"
 TEXT_PATH = "data/text/aboutPolarBears.txt"
 
@@ -84,11 +122,6 @@ def chunking():
 
     return document_chunks
 
-def get_embedding(text: str):
-    return model.encode(text)
-
-
-
 def load_or_build_vectorStore(document_chunks, embeddings):
     if os.path.exists(VECTOR_DIR):
         print("Loading existing FAISS Index..")
@@ -139,12 +172,13 @@ ANSWER:
 
 def answer_with_gemini(prompt: str):
     # Change "gemini-1.5-flash" to "models/gemini-1.5-flash"
-    llm = ChatGoogleGenerativeAI(
-    model="gemini-2.5-flash",
-    temperature=0,
-    max_retries=2,
-    )
-    response = llm.invoke(prompt)
+    # llm = ChatGoogleGenerativeAI(
+    # model="gemini-2.5-flash",
+    # temperature=0,
+    # max_retries=2,
+    # )
+    llm = LLM("meta-llama/llama-3.1-8b-instruct")
+    response = llm.set_model().invoke(prompt)
     return response.content
 
 def main():
@@ -153,10 +187,7 @@ def main():
     load_dotenv()
     
     embeddings = STEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
-
-    # documents = turn_into_documents(TEXT_PATH)
     chunks = chunking()
-    
     vector_store = load_or_build_vectorStore(chunks, embeddings)
 
     run = True
@@ -167,10 +198,6 @@ def main():
             break;
 
         retrieved = retrieve(vector_store, question, k=4)
-
-        # print("\nTop retrieved chunks:")
-        # for d in retrieved:
-        #     print(f"- source={d.metadata.get('source')} chunk={d.metadata.get('chunk_index')} len={len(d.page_content)}")
 
         # 5) Prompt + Gemini answer
         prompt = build_prompt(question, retrieved)
